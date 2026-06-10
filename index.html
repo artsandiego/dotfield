@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DOTFIELD — interactive dot-grid background generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#08090b;
+    --panel:#0e1014;
+    --panel-2:#13161b;
+    --line:rgba(255,255,255,.07);
+    --line-strong:rgba(255,255,255,.14);
+    --text:#e8eaee;
+    --muted:#6e7682;
+    --faint:#454c57;
+    --accent:#c6f24e;
+    --accent-dim:rgba(198,242,78,.14);
+    --mono:"IBM Plex Mono",ui-monospace,monospace;
+    --display:"Syne",sans-serif;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:13px;
+    overflow:hidden;
+  }
+  .app{display:flex;height:100vh}
+
+  /* ============ LEFT PANEL ============ */
+  .panel{
+    width:340px;min-width:340px;
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    display:flex;flex-direction:column;
+    height:100%;
+  }
+  .panel-scroll{flex:1;overflow-y:auto;padding:0 24px;scrollbar-width:thin;scrollbar-color:var(--faint) transparent}
+  .panel-scroll::-webkit-scrollbar{width:4px}
+  .panel-scroll::-webkit-scrollbar-thumb{background:var(--faint);border-radius:2px}
+
+  .brand{padding:26px 24px 20px;border-bottom:1px solid var(--line)}
+  .wordmark{
+    font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:-.02em;
+    display:flex;align-items:center;gap:8px;
+  }
+  .wordmark .dot{
+    width:11px;height:11px;border-radius:50%;background:var(--accent);
+    display:inline-block;animation:pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.55);opacity:.55}}
+  .tagline{color:var(--muted);font-size:11px;margin-top:6px;letter-spacing:.02em}
+  .tagline b{color:var(--accent);font-weight:500}
+
+  .section{padding:20px 0;border-bottom:1px solid var(--line);animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+  .section:nth-of-type(1){animation-delay:.05s}
+  .section:nth-of-type(2){animation-delay:.12s}
+  .section:nth-of-type(3){animation-delay:.19s}
+  .section:nth-of-type(4){animation-delay:.26s}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .section:last-child{border-bottom:none}
+  .sec-title{
+    font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px;
+  }
+  .sec-title::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  /* slider rows */
+  .row{margin-bottom:14px}
+  .row:last-child{margin-bottom:0}
+  .row-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+  .row-label{color:var(--text);font-size:12px}
+  .row-val{color:var(--accent);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer;display:block;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line-strong);border-radius:1px}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+    background:var(--text);margin-top:-5.5px;border:none;
+    transition:transform .12s ease, background .12s ease;
+  }
+  input[type=range]:hover::-webkit-slider-thumb{background:var(--accent);transform:scale(1.15)}
+  input[type=range]::-moz-range-track{height:2px;background:var(--line-strong);border-radius:1px}
+  input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--text);border:none}
+  input[type=range]:hover::-moz-range-thumb{background:var(--accent)}
+  .row.disabled{opacity:.32;pointer-events:none}
+
+  /* shape grid */
+  .shape-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .shape-btn{
+    aspect-ratio:1;border:1px solid var(--line);border-radius:8px;background:transparent;
+    color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:all .15s ease;
+  }
+  .shape-btn:hover{border-color:var(--line-strong);color:var(--text)}
+  .shape-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+  .shape-btn svg{width:16px;height:16px}
+
+  /* mode grid */
+  .mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px}
+  .mode-btn{
+    border:1px solid var(--line);border-radius:8px;background:transparent;
+    color:var(--muted);cursor:pointer;padding:9px 4px;font-family:var(--mono);
+    font-size:11px;transition:all .15s ease;
+  }
+  .mode-btn:hover{border-color:var(--line-strong);color:var(--text)}
+  .mode-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+
+  /* colors */
+  .color-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .color-row:last-child{margin-bottom:0}
+  .color-label{font-size:12px}
+  .color-ctrl{display:flex;align-items:center;gap:8px}
+  .swatch{
+    position:relative;width:34px;height:24px;border-radius:6px;overflow:hidden;
+    border:1px solid var(--line-strong);cursor:pointer;
+  }
+  .swatch input[type=color]{
+    position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);
+    border:none;padding:0;cursor:pointer;background:none;
+  }
+  .hex-input{
+    width:74px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;
+    color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 7px;
+    text-transform:lowercase;
+  }
+  .hex-input:focus{outline:none;border-color:var(--accent)}
+  .check-row{display:flex;align-items:center;gap:9px;margin-top:13px;cursor:pointer;user-select:none}
+  .check-row input{display:none}
+  .checkbox{
+    width:15px;height:15px;border:1px solid var(--line-strong);border-radius:4px;
+    display:flex;align-items:center;justify-content:center;transition:all .15s;
+    flex:none;
+  }
+  .check-row input:checked + .checkbox{background:var(--accent);border-color:var(--accent)}
+  .check-row input:checked + .checkbox::after{content:"";width:8px;height:4px;border-left:1.5px solid #0a0b0d;border-bottom:1.5px solid #0a0b0d;transform:rotate(-45deg) translateY(-1px)}
+  .check-label{font-size:12px;color:var(--muted)}
+  .check-row input:checked ~ .check-label{color:var(--text)}
+
+  /* footer / export */
+  .panel-footer{padding:18px 24px 20px;border-top:1px solid var(--line);background:var(--panel)}
+  .btn{
+    width:100%;border-radius:9px;cursor:pointer;font-family:var(--mono);font-weight:600;
+    padding:13px 14px;font-size:12.5px;letter-spacing:.01em;border:1px solid transparent;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    transition:all .15s ease;
+  }
+  .btn-primary{background:var(--accent);color:#0a0b0d}
+  .btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .btn-primary:active{transform:none}
+  .btn-secondary{background:transparent;border-color:var(--line-strong);color:var(--text);margin-top:8px}
+  .btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-row{display:flex;gap:8px;margin-top:8px}
+  .btn-ghost{
+    flex:1;background:transparent;border:none;color:var(--muted);font-family:var(--mono);
+    font-size:11px;cursor:pointer;padding:8px;border-radius:6px;transition:color .15s;
+  }
+  .btn-ghost:hover{color:var(--accent)}
+  .hint{color:var(--faint);font-size:10px;line-height:1.6;margin-top:10px;text-align:center}
+  .hint b{color:var(--muted);font-weight:500}
+
+  /* ============ PREVIEW ============ */
+  .preview{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+  .preview .checker{
+    position:absolute;inset:0;display:none;
+    background-image:
+      linear-gradient(45deg, #16181d 25%, transparent 25%),
+      linear-gradient(-45deg, #16181d 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #16181d 75%),
+      linear-gradient(-45deg, transparent 75%, #16181d 75%);
+    background-size:20px 20px;
+    background-position:0 0,0 10px,10px -10px,-10px 0;
+    background-color:#0d0f12;
+  }
+  .preview.transparent .checker{display:block}
+  #preview-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .preview-meta{
+    position:absolute;top:16px;right:18px;display:flex;gap:14px;
+    color:var(--faint);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+    pointer-events:none;z-index:2;
+  }
+  .preview-meta b{color:var(--muted);font-weight:500}
+  .preview-hintline{
+    position:absolute;bottom:14px;left:50%;transform:translateX(-50%);
+    color:var(--faint);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+    pointer-events:none;z-index:2;white-space:nowrap;
+  }
+
+  /* ============ TOAST ============ */
+  .toast{
+    position:fixed;bottom:26px;left:50%;transform:translate(-50%,12px);
+    background:var(--panel-2);border:1px solid var(--line-strong);color:var(--text);
+    padding:11px 18px;border-radius:9px;font-size:12px;z-index:60;
+    opacity:0;pointer-events:none;transition:all .25s cubic-bezier(.2,.7,.2,1);
+    display:flex;align-items:center;gap:9px;max-width:90vw;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast .tdot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+
+  /* ============ CODE MODAL ============ */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(4,5,6,.7);backdrop-filter:blur(6px);
+    z-index:50;display:none;align-items:center;justify-content:center;padding:30px;
+  }
+  .modal-backdrop.open{display:flex}
+  .modal{
+    width:min(860px,100%);max-height:86vh;background:var(--panel);
+    border:1px solid var(--line-strong);border-radius:14px;display:flex;flex-direction:column;
+    overflow:hidden;animation:rise .25s cubic-bezier(.2,.7,.2,1);
+  }
+  .modal-head{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .tab{
+    background:transparent;border:1px solid var(--line);border-radius:7px;color:var(--muted);
+    font-family:var(--mono);font-size:11.5px;padding:7px 14px;cursor:pointer;transition:all .15s;
+  }
+  .tab.active{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+  .modal-head .spacer{flex:1}
+  .modal-close{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:4px 8px}
+  .modal-close:hover{color:var(--text)}
+  .modal pre{
+    flex:1;overflow:auto;padding:18px;font-family:var(--mono);font-size:11px;line-height:1.6;
+    color:#aeb6c2;background:var(--bg);white-space:pre;scrollbar-width:thin;
+  }
+  .modal-foot{display:flex;gap:10px;padding:13px 18px;border-top:1px solid var(--line);align-items:center}
+  .modal-foot .note{flex:1;color:var(--faint);font-size:10.5px;line-height:1.5}
+  .modal-foot .btn{width:auto;padding:10px 20px}
+
+  @media (max-width:860px){
+    body{overflow:auto}
+    .app{flex-direction:column-reverse;height:auto}
+    .panel{width:100%;min-width:0;height:auto}
+    .panel-scroll{overflow:visible}
+    .preview{height:54vh;min-height:380px;flex:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ===================== PANEL ===================== -->
+  <aside class="panel">
+    <div class="brand">
+      <div class="wordmark"><span class="dot"></span>DOTFIELD</div>
+      <div class="tagline">interactive dot-grid backgrounds → <b>Framer</b> / <b>HTML</b></div>
+    </div>
+
+    <div class="panel-scroll">
+
+      <div class="section">
+        <div class="sec-title">Grid</div>
+        <div class="row">
+          <div class="row-head"><span class="row-label">Spacing</span><span class="row-val" id="val-spacing">26 px</span></div>
+          <input type="range" id="in-spacing" min="14" max="90" step="1" value="26">
+        </div>
+        <div class="row">
+          <div class="row-head"><span class="row-label">Dot size</span><span class="row-val" id="val-dotSize">4 px</span></div>
+          <input type="range" id="in-dotSize" min="1" max="18" step="0.5" value="4">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="sec-title">Shape</div>
+        <div class="shape-grid" id="shape-grid">
+          <button class="shape-btn active" data-shape="circle" title="Circle">
+            <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg>
+          </button>
+          <button class="shape-btn" data-shape="square" title="Square">
+            <svg viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>
+          </button>
+          <button class="shape-btn" data-shape="diamond" title="Diamond">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.8 14.2 8 8 14.2 1.8 8z"/></svg>
+          </button>
+          <button class="shape-btn" data-shape="ring" title="Ring">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="8" cy="8" r="4.5"/></svg>
+          </button>
+          <button class="shape-btn" data-shape="cross" title="Cross">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M6.6 2h2.8v4.6H14v2.8H9.4V14H6.6V9.4H2V6.6h4.6z"/></svg>
+          </button>
+          <button class="shape-btn" data-shape="star" title="Sparkle">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1c.7 3.6 1.8 5.1 6 7-4.2 1.9-5.3 3.4-6 7-.7-3.6-1.8-5.1-6-7 4.2-1.9 5.3-3.4 6-7z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="sec-title">Interaction</div>
+        <div class="mode-grid" id="mode-grid">
+          <button class="mode-btn" data-mode="none" title="No interaction — a static grid">Static</button>
+          <button class="mode-btn" data-mode="pull" title="Dots are pulled toward the cursor">Pull</button>
+          <button class="mode-btn active" data-mode="push" title="Dots are pushed away from the cursor">Push</button>
+          <button class="mode-btn" data-mode="wave" title="Ambient traveling wave across the grid">Wave</button>
+          <button class="mode-btn" data-mode="magnify" title="Dots scale up near the cursor">Magnify</button>
+          <button class="mode-btn" data-mode="ripple" title="Click / tap to emit expanding ripples">Ripple</button>
+        </div>
+        <div class="row" id="row-radius">
+          <div class="row-head"><span class="row-label">Radius</span><span class="row-val" id="val-radius">150 px</span></div>
+          <input type="range" id="in-radius" min="40" max="420" step="5" value="150">
+        </div>
+        <div class="row" id="row-strength">
+          <div class="row-head"><span class="row-label">Strength</span><span class="row-val" id="val-strength">45</span></div>
+          <input type="range" id="in-strength" min="0" max="100" step="1" value="45">
+        </div>
+        <div class="row" id="row-speed">
+          <div class="row-head"><span class="row-label">Speed</span><span class="row-val" id="val-speed">1.0×</span></div>
+          <input type="range" id="in-speed" min="0.1" max="3" step="0.1" value="1">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="sec-title">Color</div>
+        <div class="color-row">
+          <span class="color-label">Dot</span>
+          <div class="color-ctrl">
+            <input class="hex-input" id="hex-dotColor" value="#343b46" spellcheck="false">
+            <div class="swatch"><input type="color" id="in-dotColor" value="#343b46"></div>
+          </div>
+        </div>
+        <div class="color-row">
+          <span class="color-label">Active</span>
+          <div class="color-ctrl">
+            <input class="hex-input" id="hex-activeColor" value="#c6f24e" spellcheck="false">
+            <div class="swatch"><input type="color" id="in-activeColor" value="#c6f24e"></div>
+          </div>
+        </div>
+        <div class="color-row" id="row-bg">
+          <span class="color-label">Background</span>
+          <div class="color-ctrl">
+            <input class="hex-input" id="hex-backgroundColor" value="#0b0d10" spellcheck="false">
+            <div class="swatch"><input type="color" id="in-backgroundColor" value="#0b0d10"></div>
+          </div>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="in-transparent">
+          <span class="checkbox"></span>
+          <span class="check-label">Transparent background</span>
+        </label>
+      </div>
+
+    </div>
+
+    <div class="panel-footer">
+      <button class="btn btn-primary" id="btn-copy-framer">
+        <svg width="13" height="13" viewBox="0 0 14 21" fill="currentColor"><path d="M0 0h14v7H7zm0 7h7l7 7H7v7l-7-7z"/></svg>
+        Copy Framer Component
+      </button>
+      <button class="btn btn-secondary" id="btn-export-html">↓ &nbsp;Export HTML</button>
+      <div class="btn-row">
+        <button class="btn-ghost" id="btn-view-code">{ } view code</button>
+        <button class="btn-ghost" id="btn-random">⚄ randomize</button>
+      </div>
+      <div class="hint">In Framer: <b>Assets → Code → New component</b> → paste → drag onto your canvas.</div>
+    </div>
+  </aside>
+
+  <!-- ===================== PREVIEW ===================== -->
+  <main class="preview" id="preview">
+    <div class="checker"></div>
+    <canvas id="preview-canvas"></canvas>
+    <div class="preview-meta">
+      <span><b id="meta-count">0</b> dots</span>
+      <span><b id="meta-mode">push</b></span>
+    </div>
+    <div class="preview-hintline" id="preview-hint">move your cursor over the field</div>
+  </main>
+</div>
+
+<div class="toast" id="toast"><span class="tdot"></span><span id="toast-msg"></span></div>
+
+<!-- ===================== CODE MODAL ===================== -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <button class="tab active" id="tab-framer">Framer component</button>
+      <button class="tab" id="tab-html">HTML</button>
+      <span class="spacer"></span>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <pre id="modal-code"></pre>
+    <div class="modal-foot">
+      <div class="note" id="modal-note">Paste into a new code component (Assets → Code → New component), then drag it onto your canvas and resize. All settings stay editable in Framer's properties panel.</div>
+      <button class="btn btn-primary" id="modal-copy">Copy</button>
+    </div>
+  </div>
+</div>
+
+<!-- =================================================================
+     ENGINE — single source of truth.
+     Runs the live preview AND is embedded verbatim into both exports.
+     Kept as plain ES5-ish JS so it drops into a .tsx file untouched.
+================================================================== -->
+<script id="engine-src" type="text/plain">
+function createDotField(canvas, options) {
+    var cfg = {
+        spacing: 26,
+        dotSize: 4,
+        shape: "circle",          // circle | square | diamond | ring | cross | star
+        interaction: "push",      // none | pull | push | wave | magnify | ripple
+        radius: 150,
+        strength: 45,
+        speed: 1,
+        dotColor: "#343b46",
+        activeColor: "#c6f24e",
+        backgroundColor: "#0b0d10",
+        transparent: false
+    }
+    for (var k in options) if (options[k] !== undefined && cfg.hasOwnProperty(k)) cfg[k] = options[k]
+
+    var ctx = canvas.getContext("2d")
+    var dpr = Math.max(1, (typeof window !== "undefined" && window.devicePixelRatio) || 1)
+    var W = 0, H = 0, dots = [], rafId = 0, t = 0, destroyed = false
+    var ptr = { x: -1e5, y: -1e5, tx: -1e5, ty: -1e5, inside: false, p: 0 }
+    var ripples = []
+    var dotRGB, actRGB, styleCache
+
+    function parseColor(c) {
+        c = String(c || "").trim()
+        if (c[0] === "#") {
+            var h = c.slice(1)
+            if (h.length === 3 || h.length === 4) {
+                var e = ""
+                for (var i = 0; i < h.length; i++) e += h[i] + h[i]
+                h = e
+            }
+            var n = parseInt(h.slice(0, 6), 16)
+            var a = h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a]
+        }
+        var m = c.match(/rgba?\(([^)]+)\)/)
+        if (m) {
+            var p = m[1].split(",").map(parseFloat)
+            return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]
+        }
+        return [255, 255, 255, 1]
+    }
+
+    function setColors() {
+        dotRGB = parseColor(cfg.dotColor)
+        actRGB = parseColor(cfg.activeColor)
+        styleCache = {}
+    }
+
+    function styleFor(a) {
+        var key = Math.round(a * 24)
+        var s = styleCache[key]
+        if (!s) {
+            var q = key / 24
+            var r = Math.round(dotRGB[0] + (actRGB[0] - dotRGB[0]) * q)
+            var g = Math.round(dotRGB[1] + (actRGB[1] - dotRGB[1]) * q)
+            var b = Math.round(dotRGB[2] + (actRGB[2] - dotRGB[2]) * q)
+            var al = dotRGB[3] + (actRGB[3] - dotRGB[3]) * q
+            s = styleCache[key] = "rgba(" + r + "," + g + "," + b + "," + al.toFixed(3) + ")"
+        }
+        return s
+    }
+
+    function buildGrid() {
+        dots = []
+        var gap = Math.max(6, cfg.spacing)
+        // safety cap so 4K fullscreen stays smooth
+        while ((Math.ceil(W / gap) + 1) * (Math.ceil(H / gap) + 1) > 18000) gap *= 1.25
+        var cols = Math.ceil(W / gap) + 1
+        var rows = Math.ceil(H / gap) + 1
+        var ox = (W - (cols - 1) * gap) / 2
+        var oy = (H - (rows - 1) * gap) / 2
+        for (var j = 0; j < rows; j++)
+            for (var i = 0; i < cols; i++)
+                dots.push({ x: ox + i * gap, y: oy + j * gap })
+    }
+
+    function resize() {
+        var r = canvas.getBoundingClientRect()
+        W = Math.max(1, r.width)
+        H = Math.max(1, r.height)
+        canvas.width = Math.round(W * dpr)
+        canvas.height = Math.round(H * dpr)
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        buildGrid()
+    }
+
+    function drawShape(x, y, s, shape) {
+        if (s <= 0.05) return
+        if (shape === "square") {
+            ctx.fillRect(x - s, y - s, s * 2, s * 2)
+        } else if (shape === "diamond") {
+            var d = s * 1.25
+            ctx.beginPath()
+            ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y)
+            ctx.closePath(); ctx.fill()
+        } else if (shape === "ring") {
+            ctx.beginPath()
+            ctx.lineWidth = Math.max(1, s * 0.45)
+            ctx.strokeStyle = ctx.fillStyle
+            ctx.arc(x, y, s, 0, 6.28318)
+            ctx.stroke()
+        } else if (shape === "cross") {
+            var w = Math.max(1, s * 0.55)
+            ctx.fillRect(x - s, y - w / 2, s * 2, w)
+            ctx.fillRect(x - w / 2, y - s, w, s * 2)
+        } else if (shape === "star") {
+            var o = s * 1.5, p = s * 0.3
+            ctx.beginPath()
+            ctx.moveTo(x, y - o)
+            ctx.quadraticCurveTo(x + p, y - p, x + o, y)
+            ctx.quadraticCurveTo(x + p, y + p, x, y + o)
+            ctx.quadraticCurveTo(x - p, y + p, x - o, y)
+            ctx.quadraticCurveTo(x - p, y - p, x, y - o)
+            ctx.closePath(); ctx.fill()
+        } else {
+            ctx.beginPath()
+            ctx.arc(x, y, s, 0, 6.28318)
+            ctx.fill()
+        }
+    }
+
+    function inBounds(cx, cy) {
+        var r = canvas.getBoundingClientRect()
+        return { x: cx - r.left, y: cy - r.top, inside: cx >= r.left && cy >= r.top && cx <= r.right && cy <= r.bottom }
+    }
+
+    function onMove(e) {
+        var p = inBounds(e.clientX, e.clientY)
+        ptr.tx = p.x; ptr.ty = p.y; ptr.inside = p.inside
+        if (ptr.x < -9e4) { ptr.x = p.x; ptr.y = p.y }
+    }
+
+    function onDown(e) {
+        if (cfg.interaction !== "ripple") return
+        var p = inBounds(e.clientX, e.clientY)
+        if (p.inside) ripples.push({ x: p.x, y: p.y, r: 0, life: 1 })
+    }
+
+    function tick() {
+        if (destroyed) return
+        rafId = requestAnimationFrame(tick)
+        t += 0.016 * cfg.speed
+        ptr.x += (ptr.tx - ptr.x) * 0.16
+        ptr.y += (ptr.ty - ptr.y) * 0.16
+        ptr.p += ((ptr.inside ? 1 : 0) - ptr.p) * 0.08
+
+        ctx.clearRect(0, 0, W, H)
+        if (!cfg.transparent) {
+            ctx.fillStyle = cfg.backgroundColor
+            ctx.fillRect(0, 0, W, H)
+        }
+
+        var mode = cfg.interaction
+        if (mode === "ripple") {
+            for (var ri = ripples.length - 1; ri >= 0; ri--) {
+                var rp = ripples[ri]
+                rp.r += 1.6 + cfg.speed * 2.2
+                rp.life -= 0.006 + 0.004 * cfg.speed
+                if (rp.life <= 0) ripples.splice(ri, 1)
+            }
+        }
+
+        var R = cfg.radius, S = cfg.strength
+        var half = cfg.dotSize / 2
+
+        for (var n = 0; n < dots.length; n++) {
+            var d = dots[n]
+            var ox = 0, oy = 0, sc = 1, act = 0
+            var dx = d.x - ptr.x, dy = d.y - ptr.y
+            var dist = Math.sqrt(dx * dx + dy * dy) || 0.0001
+            var f = 0
+            if (dist < R) { f = 1 - dist / R; f = f * f * (3 - 2 * f) }
+            f *= ptr.p
+
+            if (mode === "push") {
+                var m1 = f * S
+                ox = (dx / dist) * m1; oy = (dy / dist) * m1
+                act = f; sc = 1 + f * 0.6
+            } else if (mode === "pull") {
+                var m2 = Math.min(dist, f * S)
+                ox = (-dx / dist) * m2; oy = (-dy / dist) * m2
+                act = f; sc = 1 + f * 0.6
+            } else if (mode === "magnify") {
+                sc = 1 + f * (S / 18)
+                act = f
+            } else if (mode === "wave") {
+                var w0 = Math.sin((d.x + d.y) * 0.012 + t * 2.4)
+                oy = w0 * S * 0.35
+                act = (w0 + 1) * 0.4
+                sc = 1 + (w0 + 1) * 0.22
+                if (f > 0) { sc += f * 0.5; act = Math.max(act, f) }
+            } else if (mode === "ripple") {
+                for (var k2 = 0; k2 < ripples.length; k2++) {
+                    var rp2 = ripples[k2]
+                    var ddx = d.x - rp2.x, ddy = d.y - rp2.y
+                    var dd = Math.sqrt(ddx * ddx + ddy * ddy) || 0.0001
+                    var diff = dd - rp2.r
+                    var band = Math.exp(-(diff * diff) / 900) * rp2.life
+                    if (band > 0.012) {
+                        ox += (ddx / dd) * band * S * 0.55
+                        oy += (ddy / dd) * band * S * 0.55
+                        sc += band * 0.9
+                        act = Math.max(act, band)
+                    }
+                }
+                if (f > 0) { act = Math.max(act, f * 0.45); sc += f * 0.2 }
+            }
+
+            if (act > 1) act = 1
+            else if (act < 0) act = 0
+            ctx.fillStyle = styleFor(act)
+            drawShape(d.x + ox, d.y + oy, half * sc, cfg.shape)
+        }
+    }
+
+    var ro = null
+    if (typeof ResizeObserver !== "undefined") {
+        ro = new ResizeObserver(resize)
+        ro.observe(canvas)
+    } else {
+        window.addEventListener("resize", resize)
+    }
+    window.addEventListener("pointermove", onMove, { passive: true })
+    window.addEventListener("pointerdown", onDown, { passive: true })
+
+    setColors()
+    resize()
+    tick()
+
+    return {
+        update: function (opts) {
+            for (var k in opts) if (opts[k] !== undefined && cfg.hasOwnProperty(k)) cfg[k] = opts[k]
+            setColors()
+            buildGrid()
+        },
+        count: function () { return dots.length },
+        destroy: function () {
+            destroyed = true
+            cancelAnimationFrame(rafId)
+            if (ro) ro.disconnect()
+            else window.removeEventListener("resize", resize)
+            window.removeEventListener("pointermove", onMove)
+            window.removeEventListener("pointerdown", onDown)
+        }
+    }
+}
+</script>
+
+<script>
+/* ================= APP ================= */
+const ENGINE_SRC = document.getElementById("engine-src").textContent.trim();
+// materialize the engine from its single source
+const createDotField = new Function(ENGINE_SRC + "; return createDotField;")();
+
+const state = {
+  spacing: 26,
+  dotSize: 4,
+  shape: "circle",
+  interaction: "push",
+  radius: 150,
+  strength: 45,
+  speed: 1,
+  dotColor: "#343b46",
+  activeColor: "#c6f24e",
+  backgroundColor: "#0b0d10",
+  transparent: false
+};
+
+const $ = (id) => document.getElementById(id);
+const field = createDotField($("preview-canvas"), state);
+
+/* ---------- control bindings ---------- */
+function fmtVal(key, v) {
+  if (key === "spacing" || key === "radius") return v + " px";
+  if (key === "dotSize") return v + " px";
+  if (key === "speed") return Number(v).toFixed(1) + "×";
+  return String(v);
+}
+
+["spacing", "dotSize", "radius", "strength", "speed"].forEach((key) => {
+  const input = $("in-" + key);
+  input.addEventListener("input", () => {
+    state[key] = parseFloat(input.value);
+    $("val-" + key).textContent = fmtVal(key, input.value);
+    field.update(state);
+    refreshMeta();
+  });
+});
+
+/* shape + mode pickers */
+$("shape-grid").addEventListener("click", (e) => {
+  const btn = e.target.closest(".shape-btn");
+  if (!btn) return;
+  document.querySelectorAll(".shape-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  state.shape = btn.dataset.shape;
+  field.update(state);
+});
+
+$("mode-grid").addEventListener("click", (e) => {
+  const btn = e.target.closest(".mode-btn");
+  if (!btn) return;
+  document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  state.interaction = btn.dataset.mode;
+  field.update(state);
+  syncModeUI();
+});
+
+function syncModeUI() {
+  const m = state.interaction;
+  $("row-radius").classList.toggle("disabled", m === "none" || m === "wave");
+  $("row-strength").classList.toggle("disabled", m === "none");
+  $("row-speed").classList.toggle("disabled", m === "none" || m === "pull" || m === "push" || m === "magnify");
+  $("meta-mode").textContent = m;
+  $("preview-hint").textContent =
+    m === "ripple" ? "click anywhere in the field" :
+    m === "none"   ? "static grid — pick an interaction" :
+    m === "wave"   ? "ambient wave — cursor adds a boost" :
+                     "move your cursor over the field";
+}
+
+/* colors */
+["dotColor", "activeColor", "backgroundColor"].forEach((key) => {
+  const picker = $("in-" + key);
+  const hex = $("hex-" + key);
+  picker.addEventListener("input", () => {
+    state[key] = picker.value;
+    hex.value = picker.value;
+    field.update(state);
+  });
+  hex.addEventListener("change", () => {
+    let v = hex.value.trim();
+    if (!v.startsWith("#")) v = "#" + v;
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+      state[key] = v.toLowerCase();
+      picker.value = v;
+      hex.value = v.toLowerCase();
+      field.update(state);
+    } else {
+      hex.value = state[key];
+    }
+  });
+});
+
+$("in-transparent").addEventListener("change", (e) => {
+  state.transparent = e.target.checked;
+  $("row-bg").classList.toggle("disabled", state.transparent);
+  $("preview").classList.toggle("transparent", state.transparent);
+  field.update(state);
+});
+
+/* meta readout */
+function refreshMeta() { $("meta-count").textContent = field.count().toLocaleString(); }
+setInterval(refreshMeta, 900);
+refreshMeta();
+syncModeUI();
+
+/* ---------- randomize ---------- */
+const PALETTES = [
+  { bg: "#0b0d10", dot: "#343b46", active: "#c6f24e" },
+  { bg: "#0a0a0f", dot: "#2f2b45", active: "#9d8cff" },
+  { bg: "#06090e", dot: "#1f3a4d", active: "#4fd8ff" },
+  { bg: "#0d0a08", dot: "#4a3526", active: "#ff9a3d" },
+  { bg: "#f4f1ea", dot: "#d6cfc0", active: "#1a1a1a" },
+  { bg: "#fdf6f0", dot: "#f0d9cb", active: "#e0492f" },
+  { bg: "#0c1210", dot: "#23423a", active: "#3dffa0" },
+  { bg: "#100812", dot: "#3d2440", active: "#ff4fa3" }
+];
+const SHAPES = ["circle", "square", "diamond", "ring", "cross", "star"];
+const MODES = ["pull", "push", "wave", "magnify", "ripple"];
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+$("btn-random").addEventListener("click", () => {
+  const pal = pick(PALETTES);
+  Object.assign(state, {
+    spacing: Math.round(rnd(18, 52)),
+    dotSize: Math.round(rnd(2, 12) * 2) / 2,
+    shape: pick(SHAPES),
+    interaction: pick(MODES),
+    radius: Math.round(rnd(90, 320) / 5) * 5,
+    strength: Math.round(rnd(20, 85)),
+    speed: Math.round(rnd(0.4, 2.2) * 10) / 10,
+    dotColor: pal.dot,
+    activeColor: pal.active,
+    backgroundColor: pal.bg,
+    transparent: false
+  });
+  syncControlsFromState();
+  field.update(state);
+  refreshMeta();
+});
+
+function syncControlsFromState() {
+  ["spacing", "dotSize", "radius", "strength", "speed"].forEach((k) => {
+    $("in-" + k).value = state[k];
+    $("val-" + k).textContent = fmtVal(k, state[k]);
+  });
+  document.querySelectorAll(".shape-btn").forEach((b) => b.classList.toggle("active", b.dataset.shape === state.shape));
+  document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.interaction));
+  ["dotColor", "activeColor", "backgroundColor"].forEach((k) => {
+    $("in-" + k).value = state[k];
+    $("hex-" + k).value = state[k];
+  });
+  $("in-transparent").checked = state.transparent;
+  $("row-bg").classList.toggle("disabled", state.transparent);
+  $("preview").classList.toggle("transparent", state.transparent);
+  syncModeUI();
+}
+
+/* ---------- code generation ---------- */
+function framerCode(s) {
+  return `import * as React from "react"
+import { addPropertyControls, ControlType } from "framer"
+
+/**
+ * DotField — interactive dotted background
+ * Generated with DOTFIELD
+ *
+ * Drop it at the bottom of your layer stack and stretch it
+ * to fill the section or screen behind your content.
+ *
+ * @framerDisableUnlink
+ * @framerIntrinsicWidth 800
+ * @framerIntrinsicHeight 600
+ * @framerSupportedLayoutWidth any-prefer-fixed
+ * @framerSupportedLayoutHeight any-prefer-fixed
+ */
+export default function DotField(props: any) {
+    const ref = React.useRef<HTMLCanvasElement>(null)
+    const { style, ...config } = props
+
+    React.useEffect(() => {
+        if (!ref.current) return
+        const f = createDotField(ref.current, config)
+        return () => f.destroy()
+    }, [JSON.stringify(config)])
+
+    return (
+        <canvas
+            ref={ref}
+            style={{
+                width: "100%",
+                height: "100%",
+                display: "block",
+                ...style,
+            }}
+        />
+    )
+}
+
+DotField.defaultProps = {
+    spacing: ${s.spacing},
+    dotSize: ${s.dotSize},
+    shape: "${s.shape}",
+    interaction: "${s.interaction}",
+    radius: ${s.radius},
+    strength: ${s.strength},
+    speed: ${s.speed},
+    dotColor: "${s.dotColor}",
+    activeColor: "${s.activeColor}",
+    backgroundColor: "${s.backgroundColor}",
+    transparent: ${s.transparent},
+}
+
+addPropertyControls(DotField, {
+    spacing: { type: ControlType.Number, title: "Spacing", min: 10, max: 120, step: 1, defaultValue: ${s.spacing} },
+    dotSize: { type: ControlType.Number, title: "Dot Size", min: 1, max: 24, step: 0.5, defaultValue: ${s.dotSize} },
+    shape: {
+        type: ControlType.Enum,
+        title: "Shape",
+        options: ["circle", "square", "diamond", "ring", "cross", "star"],
+        optionTitles: ["Circle", "Square", "Diamond", "Ring", "Cross", "Sparkle"],
+        defaultValue: "${s.shape}",
+    },
+    interaction: {
+        type: ControlType.Enum,
+        title: "Interaction",
+        options: ["none", "pull", "push", "wave", "magnify", "ripple"],
+        optionTitles: ["Static", "Pull", "Push", "Wave", "Magnify", "Ripple"],
+        defaultValue: "${s.interaction}",
+    },
+    radius: {
+        type: ControlType.Number,
+        title: "Radius",
+        min: 40,
+        max: 500,
+        step: 5,
+        defaultValue: ${s.radius},
+        hidden: (p: any) => p.interaction === "none",
+    },
+    strength: {
+        type: ControlType.Number,
+        title: "Strength",
+        min: 0,
+        max: 100,
+        step: 1,
+        defaultValue: ${s.strength},
+        hidden: (p: any) => p.interaction === "none",
+    },
+    speed: {
+        type: ControlType.Number,
+        title: "Speed",
+        min: 0.1,
+        max: 3,
+        step: 0.1,
+        defaultValue: ${s.speed},
+        hidden: (p: any) => p.interaction !== "wave" && p.interaction !== "ripple",
+    },
+    dotColor: { type: ControlType.Color, title: "Dot", defaultValue: "${s.dotColor}" },
+    activeColor: { type: ControlType.Color, title: "Active", defaultValue: "${s.activeColor}" },
+    backgroundColor: {
+        type: ControlType.Color,
+        title: "Background",
+        defaultValue: "${s.backgroundColor}",
+        hidden: (p: any) => p.transparent === true,
+    },
+    transparent: { type: ControlType.Boolean, title: "Transparent", defaultValue: ${s.transparent} },
+})
+
+/* ------------------------------------------------------------------
+   Engine (plain JS, framework-free)
+------------------------------------------------------------------ */
+${ENGINE_SRC}
+`;
+}
+
+function htmlCode(s) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dot Field</title>
+<!-- Generated with DOTFIELD — interactive dotted background -->
+<style>
+  html, body { margin: 0; height: 100%; ${s.transparent ? "" : `background: ${s.backgroundColor};`} }
+  #dotfield { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  /* Your page content goes above the canvas: */
+  .content { position: relative; z-index: 1; }
+</style>
+</head>
+<body>
+<canvas id="dotfield"></canvas>
+<div class="content">
+  <!-- your content here -->
+</div>
+<script>
+${ENGINE_SRC}
+
+createDotField(document.getElementById("dotfield"), ${JSON.stringify(s, null, 2)})
+<\/script>
+</body>
+</html>
+`;
+}
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg) {
+  $("toast-msg").textContent = msg;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3200);
+}
+
+/* ---------- clipboard with fallback ---------- */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (_) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/* ---------- export actions ---------- */
+$("btn-copy-framer").addEventListener("click", async () => {
+  const ok = await copyText(framerCode(state));
+  if (ok) toast("Framer component copied — paste into Assets → Code → New component");
+  else { openModal("framer"); toast("Clipboard blocked — copy from the code view"); }
+});
+
+$("btn-export-html").addEventListener("click", () => {
+  const blob = new Blob([htmlCode(state)], { type: "text/html" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "dotfield.html";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("dotfield.html downloaded");
+});
+
+/* ---------- code modal ---------- */
+let modalTab = "framer";
+function renderModal() {
+  $("tab-framer").classList.toggle("active", modalTab === "framer");
+  $("tab-html").classList.toggle("active", modalTab === "html");
+  $("modal-code").textContent = modalTab === "framer" ? framerCode(state) : htmlCode(state);
+  $("modal-note").textContent = modalTab === "framer"
+    ? "Paste into a new code component (Assets → Code → New component), then drag it onto your canvas and resize. All settings stay editable in Framer's properties panel."
+    : "A standalone page with the dot field fixed behind your content. Put your markup inside .content — or lift the <canvas> + <script> into an existing page.";
+}
+function openModal(tab) {
+  modalTab = tab || "framer";
+  renderModal();
+  $("modal").classList.add("open");
+}
+$("btn-view-code").addEventListener("click", () => openModal(modalTab));
+$("tab-framer").addEventListener("click", () => { modalTab = "framer"; renderModal(); });
+$("tab-html").addEventListener("click", () => { modalTab = "html"; renderModal(); });
+$("modal-close").addEventListener("click", () => $("modal").classList.remove("open"));
+$("modal").addEventListener("click", (e) => { if (e.target === $("modal")) $("modal").classList.remove("open"); });
+$("modal-copy").addEventListener("click", async () => {
+  const ok = await copyText($("modal-code").textContent);
+  toast(ok ? (modalTab === "framer" ? "Framer component copied" : "HTML copied") : "Copy failed — select the code manually");
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("modal").classList.remove("open"); });
+</script>
+</body>
+</html>
